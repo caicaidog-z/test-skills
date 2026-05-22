@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>供应商质量等级设置档案 - 测试覆盖分析报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft YaHei', 'Segoe UI', Tahoma, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 2.2em;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.2);
+        }
+        .stat-card.covered { border-color: #00ff88; }
+        .stat-card.uncovered { border-color: #ff4757; }
+        .stat-card.extra { border-color: #ffa502; }
+        .stat-card.total { border-color: #00d4ff; }
+        .stat-card.quality { border-color: #ff6b9d; }
+        .stat-number {
+            font-size: 3em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .stat-card.covered .stat-number { color: #00ff88; }
+        .stat-card.uncovered .stat-number { color: #ff4757; }
+        .stat-card.extra .stat-number { color: #ffa502; }
+        .stat-card.total .stat-number { color: #00d4ff; }
+        .stat-card.quality .stat-number { color: #ff6b9d; }
+        .stat-label {
+            font-size: 1.1em;
+            color: #aaa;
+        }
+        .coverage-bar {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            height: 30px;
+            margin: 20px 0;
+            overflow: hidden;
+            position: relative;
+        }
+        .coverage-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff88, #00d4ff);
+            border-radius: 10px;
+            transition: width 1s ease-out;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 15px;
+            font-weight: bold;
+            color: #1a1a2e;
+        }
+        .section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .section-title {
+            font-size: 1.5em;
+            color: #00d4ff;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-title::before {
+            content: '';
+            width: 5px;
+            height: 30px;
+            background: linear-gradient(180deg, #00d4ff, #00ff88);
+            border-radius: 3px;
+        }
+        .flow-section { margin-bottom: 30px; }
+        .flow-title {
+            font-size: 1.3em;
+            color: #ffa502;
+            margin-bottom: 15px;
+            padding-left: 15px;
+            border-left: 3px solid #ffa502;
+        }
+        .flow-diagram {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+        .flow-nodes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        .flow-node {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 0.95em;
+            white-space: nowrap;
+            transition: all 0.3s;
+        }
+        .flow-node.covered {
+            background: rgba(0, 255, 136, 0.2);
+            border: 1px solid #00ff88;
+            color: #00ff88;
+        }
+        .flow-node.uncovered {
+            background: rgba(255, 71, 87, 0.2);
+            border: 1px solid #ff4757;
+            color: #ff4757;
+        }
+        .flow-node.partial {
+            background: rgba(255, 165, 2, 0.2);
+            border: 1px solid #ffa502;
+            color: #ffa502;
+        }
+        .flow-arrow {
+            color: #666;
+            font-size: 1.5em;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        th {
+            background: rgba(0, 212, 255, 0.2);
+            color: #00d4ff;
+            font-weight: 600;
+        }
+        tr:hover { background: rgba(255, 255, 255, 0.05); }
+        .tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 500;
+        }
+        .tag.covered { background: rgba(0, 255, 136, 0.2); color: #00ff88; }
+        .tag.uncovered { background: rgba(255, 71, 87, 0.2); color: #ff4757; }
+        .tag.partial { background: rgba(255, 165, 2, 0.2); color: #ffa502; }
+        .tag.extra { background: rgba(138, 43, 226, 0.2); color: #b56cff; }
+        .tag.redundant { background: rgba(255, 107, 157, 0.2); color: #ff6b9d; }
+        .tag.missing { background: rgba(255, 193, 7, 0.2); color: #ffc107; }
+        .chart-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        .chart-box {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .chart-title {
+            text-align: center;
+            color: #00d4ff;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+        .test-case-item {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid #00ff88;
+        }
+        .test-case-item.unmatched { border-left-color: #b56cff; }
+        .test-case-item.redundant { border-left-color: #ff6b9d; }
+        .test-case-item.issue { border-left-color: #ffc107; }
+        .test-case-name {
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+        .test-case-detail {
+            font-size: 0.9em;
+            color: #aaa;
+        }
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        .legend-color.covered { background: #00ff88; }
+        .legend-color.uncovered { background: #ff4757; }
+        .legend-color.partial { background: #ffa502; }
+        .legend-color.extra { background: #b56cff; }
+        .legend-color.redundant { background: #ff6b9d; }
+        .legend-color.missing { background: #ffc107; }
+        .summary-box {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(0, 255, 136, 0.1));
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+        }
+        .summary-title {
+            color: #00d4ff;
+            font-size: 1.3em;
+            margin-bottom: 15px;
+        }
+        .summary-content {
+            line-height: 1.8;
+            color: #ccc;
+        }
+        .highlight { color: #00ff88; font-weight: 600; }
+        .warning { color: #ffa502; font-weight: 600; }
+        .danger { color: #ff4757; font-weight: 600; }
+        .pink { color: #ff6b9d; font-weight: 600; }
+        .category-section { margin-bottom: 20px; }
+        .category-title {
+            font-size: 1.2em;
+            color: #ffa502;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .check-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .check-icon {
+            font-size: 1.2em;
+            flex-shrink: 0;
+        }
+        .check-text { flex: 1; }
+        .check-status {
+            font-size: 0.85em;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .check-status.covered { background: rgba(0, 255, 136, 0.2); color: #00ff88; }
+        .check-status.uncovered { background: rgba(255, 71, 87, 0.2); color: #ff4757; }
+        .check-status.partial { background: rgba(255, 165, 2, 0.2); color: #ffa502; }
+        .check-status.redundant { background: rgba(255, 107, 157, 0.2); color: #ff6b9d; }
+        .quality-score {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5em;
+            font-weight: bold;
+            border: 5px solid;
+        }
+        .score-circle.good {
+            border-color: #00ff88;
+            color: #00ff88;
+            background: rgba(0, 255, 136, 0.1);
+        }
+        .score-circle.medium {
+            border-color: #ffa502;
+            color: #ffa502;
+            background: rgba(255, 165, 2, 0.1);
+        }
+        .score-circle.poor {
+            border-color: #ff4757;
+            color: #ff4757;
+            background: rgba(255, 71, 87, 0.1);
+        }
+        .score-details { flex: 1; }
+        .score-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .score-item:last-child { border-bottom: none; }
+        .method-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        .method-badge.equivalence { background: rgba(0, 212, 255, 0.3); color: #00d4ff; }
+        .method-badge.boundary { background: rgba(0, 255, 136, 0.3); color: #00ff88; }
+        .method-badge.decision { background: rgba(255, 165, 2, 0.3); color: #ffa502; }
+        .method-badge.state { background: rgba(138, 43, 226, 0.3); color: #b56cff; }
+        .method-badge.error { background: rgba(255, 71, 87, 0.3); color: #ff4757; }
+        .issue-card {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid;
+        }
+        .issue-card.critical { border-left-color: #ff4757; }
+        .issue-card.major { border-left-color: #ffa502; }
+        .issue-card.minor { border-left-color: #00d4ff; }
+        .issue-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .issue-title { font-weight: 600; color: #fff; }
+        .issue-severity {
+            padding: 2px 10px;
+            border-radius: 10px;
+            font-size: 0.8em;
+        }
+        .issue-severity.critical { background: rgba(255, 71, 87, 0.3); color: #ff4757; }
+        .issue-severity.major { background: rgba(255, 165, 2, 0.3); color: #ffa502; }
+        .issue-severity.minor { background: rgba(0, 212, 255, 0.3); color: #00d4ff; }
+        .issue-desc { color: #aaa; font-size: 0.9em; margin-bottom: 10px; }
+        .issue-suggestion {
+            background: rgba(0, 255, 136, 0.1);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            color: #00ff88;
+        }
+        .nav-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .nav-tab {
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: #aaa;
+        }
+        .nav-tab:hover { background: rgba(255, 255, 255, 0.1); }
+        .nav-tab.active {
+            background: rgba(0, 212, 255, 0.2);
+            border-color: #00d4ff;
+            color: #00d4ff;
+        }
+        @media (max-width: 768px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .chart-container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 供应商质量等级设置档案</h1>
+        <p class="subtitle">测试用例覆盖分析报告 | 生成时间: 2026-05-14</p>
+
+        <div class="stats-grid">
+            <div class="stat-card total">
+                <div class="stat-number">47</div>
+                <div class="stat-label">需求测试点总数</div>
+            </div>
+            <div class="stat-card covered">
+                <div class="stat-number">32</div>
+                <div class="stat-label">已覆盖</div>
+            </div>
+            <div class="stat-card uncovered">
+                <div class="stat-number">15</div>
+                <div class="stat-label">未覆盖</div>
+            </div>
+            <div class="stat-card quality">
+                <div class="stat-number">B</div>
+                <div class="stat-label">用例质量评级</div>
+            </div>
+        </div>
+
+        <div class="coverage-bar">
+            <div class="coverage-fill" style="width: 68%;">68%</div>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color covered"></div>
+                <span>已覆盖</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color uncovered"></div>
+                <span>未覆盖</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color partial"></div>
+                <span>部分覆盖</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color extra"></div>
+                <span>额外覆盖</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color redundant"></div>
+                <span>冗余用例</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color missing"></div>
+                <span>缺失场景</span>
+            </div>
+        </div>
+
+        <div class="summary-box">
+            <div class="summary-title">📋 分析摘要</div>
+            <div class="summary-content">
+                <p>本报告基于需求分析文档中的业务流程图和深度测试点，与现有测试用例进行对比分析，并结合<span class="highlight">黑盒测试方法</span>评估用例质量。</p>
+                <p>总体覆盖率为 <span class="highlight">68%</span>，共有 <span class="danger">15个</span> 需求测试点未被覆盖。</p>
+                <p><strong>黑盒测试方法评估发现：</strong></p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>存在 <span class="pink">2组</span> 潜在冗余用例</li>
+                    <li>边界值分析不够全面，缺少部分边界组合场景</li>
+                    <li>等价类划分基本合理，但缺少部分异常等价类</li>
+                    <li>测试用例质量评分：<span class="highlight">B级（良好）</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">🔍 黑盒测试方法分析</div>
+            
+            <div class="quality-score">
+                <div class="score-circle medium">B</div>
+                <div class="score-details">
+                    <div class="score-item">
+                        <span>等价类划分</span>
+                        <span class="highlight">85分</span>
+                    </div>
+                    <div class="score-item">
+                        <span>边界值分析</span>
+                        <span class="warning">70分</span>
+                    </div>
+                    <div class="score-item">
+                        <span>判定表覆盖</span>
+                        <span class="highlight">80分</span>
+                    </div>
+                    <div class="score-item">
+                        <span>状态迁移覆盖</span>
+                        <span class="danger">50分</span>
+                    </div>
+                    <div class="score-item">
+                        <span>错误推测</span>
+                        <span class="highlight">75分</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="category-section">
+                <div class="category-title">📊 等价类划分分析</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>输入项</th>
+                            <th>有效等价类</th>
+                            <th>无效等价类</th>
+                            <th>覆盖情况</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>编码</td>
+                            <td>
+                                <span class="method-badge equivalence">自动生成编码</span>
+                                <span class="method-badge equivalence">已存在编码（唯一性校验）</span>
+                            </td>
+                            <td>
+                                <span class="method-badge equivalence">重复编码</span>
+                                <span class="method-badge equivalence">空编码（系统禁止）</span>
+                            </td>
+                            <td><span class="tag covered">全覆盖</span></td>
+                        </tr>
+                        <tr>
+                            <td>名称</td>
+                            <td>
+                                <span class="method-badge equivalence">有效名称字符串</span>
+                            </td>
+                            <td>
+                                <span class="method-badge equivalence">空名称</span>
+                                <span class="method-badge equivalence">重复名称</span>
+                            </td>
+                            <td><span class="tag covered">全覆盖</span></td>
+                        </tr>
+                        <tr>
+                            <td>批次合格率</td>
+                            <td>
+                                <span class="method-badge equivalence">0% ≤ x ≤ 100%</span>
+                            </td>
+                            <td>
+                                <span class="method-badge equivalence">x &lt; 0%</span>
+                                <span class="method-badge equivalence">x &gt; 100%</span>
+                                <span class="method-badge equivalence">非数值</span>
+                            </td>
+                            <td><span class="tag partial">部分覆盖</span></td>
+                        </tr>
+                        <tr>
+                            <td>颜色标识</td>
+                            <td>
+                                <span class="method-badge equivalence">红/黄/蓝/绿/黑/无</span>
+                            </td>
+                            <td>
+                                <span class="method-badge missing">非枚举值</span>
+                            </td>
+                            <td><span class="tag covered">基本覆盖</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="category-section">
+                <div class="category-title">📏 边界值分析</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>测试项</th>
+                            <th>边界值</th>
+                            <th>测试用例覆盖</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>批次合格率范围</td>
+                            <td>0%, 100%, -1%, 101%</td>
+                            <td>批次合格率-边界值测试</td>
+                            <td><span class="tag covered">已覆盖</span></td>
+                        </tr>
+                        <tr style="background: rgba(255, 193, 7, 0.1);">
+                            <td>区间边界重叠</td>
+                            <td>95%同时属于两区间</td>
+                            <td>-</td>
+                            <td><span class="tag missing">缺失</span></td>
+                        </tr>
+                        <tr style="background: rgba(255, 193, 7, 0.1);">
+                            <td>区间精度边界</td>
+                            <td>95.555...精度截取</td>
+                            <td>精度控制校验（部分）</td>
+                            <td><span class="tag partial">部分</span></td>
+                        </tr>
+                        <tr style="background: rgba(255, 193, 7, 0.1);">
+                            <td>采购建议长度</td>
+                            <td>最大长度、空字符串</td>
+                            <td>长文本测试（部分）</td>
+                            <td><span class="tag partial">部分</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="category-section">
+                <div class="category-title">📋 判定表分析</div>
+                <p style="color: #aaa; margin-bottom: 15px;">区间重叠校验判定表：</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>规则</th>
+                            <th>当前区间</th>
+                            <th>已有区间</th>
+                            <th>预期结果</th>
+                            <th>测试覆盖</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td>[95, 98]</td>
+                            <td>[90, 100]</td>
+                            <td>禁止保存（包含重叠）</td>
+                            <td><span class="tag covered">已覆盖</span></td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td>[95, 98]</td>
+                            <td>[90, 95]</td>
+                            <td>禁止保存（边界重叠）</td>
+                            <td><span class="tag missing">缺失</span></td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td>[85, 90]</td>
+                            <td>[90, 95]</td>
+                            <td>允许保存（连续）</td>
+                            <td><span class="tag covered">已覆盖</span></td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td>[85, 92]</td>
+                            <td>[90, 95]</td>
+                            <td>禁止保存（交叉重叠）</td>
+                            <td><span class="tag covered">已覆盖</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">⚠️ 冗余用例分析</div>
+            <p style="color: #aaa; margin-bottom: 20px;">基于黑盒测试方法识别的潜在冗余或可合并的测试用例：</p>
+            
+            <div class="issue-card major">
+                <div class="issue-header">
+                    <span class="issue-title">🔁 编码唯一性校验 - 潜在冗余</span>
+                    <span class="issue-severity major">建议合并</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>涉及用例：</strong><br>
+                    • 新增等级-编码自动生成校验<br>
+                    • 编码字段唯一性校验<br><br>
+                    <strong>分析：</strong>两个用例都在验证编码相关功能，第一个验证自动生成，第二个验证唯一性。从测试效率角度，可以合并为一个更完整的用例，减少测试执行成本。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>优化建议：</strong>合并为"编码字段校验"用例，包含：自动生成规则、唯一性校验、不可手动修改等场景。
+                </div>
+            </div>
+
+            <div class="issue-card major">
+                <div class="issue-header">
+                    <span class="issue-title">🔁 边界值测试 - 可合并</span>
+                    <span class="issue-severity major">建议合并</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>涉及用例：</strong><br>
+                    • 批次合格率-边界值测试（100%和0%）<br>
+                    • 批次合格率-边界值测试（负数和超100%）<br><br>
+                    <strong>分析：</strong>两个边界值测试用例测试的是同一输入项的不同边界，按照边界值分析方法，应该作为一个完整的边界值测试用例集合。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>优化建议：</strong>合并为"批次合格率边界值测试"用例，包含：最小值、最小值-1、最大值、最大值+1四个边界点测试。
+                </div>
+            </div>
+
+            <div class="issue-card minor">
+                <div class="issue-header">
+                    <span class="issue-title">📝 用例设计优化建议</span>
+                    <span class="issue-severity minor">信息</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>当前测试用例数量：</strong>19条<br>
+                    <strong>优化后预计数量：</strong>17条（减少2条冗余）<br>
+                    <strong>需补充用例：</strong>约8条（覆盖缺失场景）
+                </div>
+                <div class="issue-suggestion">
+                    <strong>总结：</strong>整体用例设计较为合理，冗余程度较低。主要问题在于边界值场景不够全面，以及缺少ERP集成相关用例。
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">❌ 缺失测试场景</div>
+            <p style="color: #aaa; margin-bottom: 20px;">基于黑盒测试方法分析，测试用例中缺失或不足的测试场景：</p>
+            
+            <div class="issue-card critical">
+                <div class="issue-header">
+                    <span class="issue-title">🔴 区间边界重叠场景</span>
+                    <span class="issue-severity critical">高优先级</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>测试方法：</strong><span class="method-badge boundary">边界值分析</span><br><br>
+                    <strong>缺失场景：</strong>当两行的批次合格率边界值相同（如行1: 90-95%，行2: 95-100%）时，95%同时属于两个区间，系统如何处理？<br>
+                    <strong>需求分析文档提示：</strong>需求文档明确指出这是一个风险点，需要明确区间定义（左开右闭或左闭右开）。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>建议补充用例：</strong>批次合格率-区间边界重叠校验
+                </div>
+            </div>
+
+            <div class="issue-card critical">
+                <div class="issue-header">
+                    <span class="issue-title">🔴 区间连续性/空隙场景</span>
+                    <span class="issue-severity critical">高优先级</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>测试方法：</strong><span class="method-badge equivalence">等价类划分</span><span class="method-badge error">错误推测</span><br><br>
+                    <strong>缺失场景：</strong>当设置的区间存在空隙（如行1: 0-90%，行2: 95-100%，遗漏90-95%）时，批次合格率在此区间的供应商如何评级？<br>
+                    <strong>需求分析文档提示：</strong>需求文档明确要求测试此场景，这是评级系统的关键业务逻辑。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>建议补充用例：</strong>批次合格率-区间空隙场景测试（验证未评级供应商的处理）
+                </div>
+            </div>
+
+            <div class="issue-card critical">
+                <div class="issue-header">
+                    <span class="issue-title">🔴 批次合格率非数值输入</span>
+                    <span class="issue-severity critical">高优先级</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>测试方法：</strong><span class="method-badge equivalence">等价类划分</span><span class="method-badge error">错误推测</span><br><br>
+                    <strong>缺失场景：</strong>输入非数值内容（如字母、特殊字符、中文）时的系统处理。<br>
+                    <strong>当前覆盖：</strong>仅测试了数值边界的负数和超100%，未测试非法字符输入。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>建议补充用例：</strong>批次合格率-非法输入校验（字母、特殊字符、空格等）
+                </div>
+            </div>
+
+            <div class="issue-card major">
+                <div class="issue-header">
+                    <span class="issue-title">🟡 删除被引用等级场景</span>
+                    <span class="issue-severity major">中优先级</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>测试方法：</strong><span class="method-badge state">状态迁移</span><span class="method-badge decision">判定表</span><br><br>
+                    <strong>缺失场景：</strong>当质量等级已被供应商来料质量统计表引用时，删除该等级的系统行为。<br>
+                    <strong>需求分析文档提示：</strong>状态机显示"被引用状态"存在，应测试此场景。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>建议补充用例：</strong>删除功能-被引用等级删除校验
+                </div>
+            </div>
+
+            <div class="issue-card major">
+                <div class="issue-header">
+                    <span class="issue-title">🟡 修改操作联动影响</span>
+                    <span class="issue-severity major">中优先级</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>测试方法：</strong><span class="method-badge decision">判定表</span><span class="method-badge state">状态迁移</span><br><br>
+                    <strong>缺失场景：</strong>修改某行的批次合格率区间后，对其他行的联动影响（如修改行1的上限，是否自动更新行2的下限？）。<br>
+                    <strong>需求分析文档提示：</strong>新增时有联动逻辑，修改时的联动逻辑需确认。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>建议补充用例：</strong>修改功能-区间联动影响测试
+                </div>
+            </div>
+
+            <div class="issue-card major">
+                <div class="issue-header">
+                    <span class="issue-title">🟡 采购建议长度边界</span>
+                    <span class="issue-severity major">中优先级</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>测试方法：</strong><span class="method-badge boundary">边界值分析</span><br><br>
+                    <strong>缺失场景：</strong>采购建议字段的最大长度限制测试。<br>
+                    <strong>当前覆盖：</strong>仅测试了长文本输入，未测试最大长度边界和超出边界的情况。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>建议补充用例：</strong>采购建议-长度边界测试
+                </div>
+            </div>
+
+            <div class="issue-card minor">
+                <div class="issue-header">
+                    <span class="issue-title">🔵 颜色标识非枚举值</span>
+                    <span class="issue-severity minor">低优先级</span>
+                </div>
+                <div class="issue-desc">
+                    <strong>测试方法：</strong><span class="method-badge equivalence">等价类划分</span><br><br>
+                    <strong>缺失场景：</strong>颜色标识是否仅支持下拉选择，是否存在其他方式输入非法值（如接口测试）。这是安全测试范畴，优先级较低。
+                </div>
+                <div class="issue-suggestion">
+                    <strong>建议：</strong>如有接口测试，需补充此场景。
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">🔄 业务流程覆盖分析</div>
+            
+            <div class="flow-section">
+                <div class="flow-title">档案管理流程 - 新增操作</div>
+                <div class="flow-diagram">
+                    <div class="flow-nodes">
+                        <span class="flow-node covered">点击新增按钮</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">输入编码（自动生成）</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">编码唯一性校验</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">输入名称</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">名称非空校验</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">名称唯一性校验</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">设置批次合格率区间</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">区间重叠校验</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node partial">区间边界重叠</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">选择颜色标识</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">输入采购建议</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">保存成功</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flow-section">
+                <div class="flow-title">档案管理流程 - 删除操作</div>
+                <div class="flow-diagram">
+                    <div class="flow-nodes">
+                        <span class="flow-node covered">选择等级行</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node uncovered">判断是否被引用</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node uncovered">确认删除提示</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">删除成功</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node covered">编码流水更新</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flow-section">
+                <div class="flow-title">质量等级匹配流程（ERP集成）</div>
+                <div class="flow-diagram">
+                    <div class="flow-nodes">
+                        <span class="flow-node uncovered">供应商来料质量统计表</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node uncovered">计算批次合格率</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node uncovered">查找匹配区间</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node uncovered">获取质量等级</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node uncovered">获取颜色标识</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node uncovered">获取采购建议</span>
+                        <span class="flow-arrow">→</span>
+                        <span class="flow-node uncovered">报表展示</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">❌ 未覆盖的需求测试点</div>
+            
+            <div class="category-section">
+                <div class="category-title">🏗️ 架构级（5项未覆盖）</div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>数据完整性</strong> - 等级数据与统计表引用关系完整性
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>统计表集成</strong> - 质量等级在供应商来料质量统计表中的正确引用
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>颜色标识显示</strong> - 颜色在报表中正确显示
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>采购建议获取</strong> - 采购建议在报表中正确显示
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>区间连续性验证</strong> - 检查区间是否存在空隙
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="category-section">
+                <div class="category-title">⚙️ 性能/安全级（5项未覆盖）</div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>查询性能</strong> - 档案查询响应时间测试
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>保存性能</strong> - 新增/修改保存响应时间测试
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>匹配性能</strong> - 批次合格率匹配查询性能测试
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>操作日志</strong> - 记录新增、修改、删除操作日志
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>数据备份</strong> - 关键配置数据备份测试
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="category-section">
+                <div class="category-title">🏢 ERP/MRP级（5项未覆盖）</div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>绩效评级</strong> - 质量等级用于供应商绩效评估
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>评级准确性</strong> - 批次合格率与等级匹配准确性
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>历史追踪</strong> - 供应商质量等级历史变化追踪
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>采购建议应用</strong> - 采购建议在采购决策中的应用
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+                <div class="check-item">
+                    <span class="check-icon">❌</span>
+                    <div class="check-text">
+                        <strong>订单分配/配额调整/分级管理</strong> - 质量等级影响采购订单分配和供应商配额
+                        <span class="check-status uncovered">未覆盖</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">➕ 测试用例额外覆盖的内容</div>
+            <p style="color: #aaa; margin-bottom: 20px;">以下测试用例内容超出了需求分析文档的范围：</p>
+            
+            <div class="test-case-item unmatched">
+                <div class="test-case-name">📥 导入功能 - 正向测试</div>
+                <div class="test-case-detail">
+                    <strong>测试步骤：</strong>按照模板填写正确的供应商等级数据，上传导入<br>
+                    <strong>预期结果：</strong>提示导入成功，列表显示导入的数据<br>
+                    <strong>分析：</strong><span class="tag extra">额外覆盖</span> 需求文档未提及导入功能，但测试用例包含此场景
+                </div>
+            </div>
+
+            <div class="test-case-item unmatched">
+                <div class="test-case-name">📥 导入功能 - 反向测试（逻辑校验）</div>
+                <div class="test-case-detail">
+                    <strong>测试步骤：</strong>模板中存在名称重复或区间重叠的数据，执行导入<br>
+                    <strong>预期结果：</strong>系统应拦截并提示具体错误行号及原因<br>
+                    <strong>分析：</strong><span class="tag extra">额外覆盖</span> 需求文档未提及导入功能的校验逻辑
+                </div>
+            </div>
+
+            <div class="test-case-item unmatched">
+                <div class="test-case-name">🔢 编码手动修改禁止</div>
+                <div class="test-case-detail">
+                    <strong>测试步骤：</strong>点击新增按钮，观察编码字段<br>
+                    <strong>预期结果：</strong>编码自动生成，不允许手动修改<br>
+                    <strong>分析：</strong><span class="tag extra">额外覆盖</span> 需求文档未明确编码是否可手动修改，测试用例细化了此场景
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">📊 详细对比表格</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>需求测试点</th>
+                        <th>所属层级</th>
+                        <th>覆盖状态</th>
+                        <th>对应测试用例</th>
+                        <th>质量评估</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>预置数据完整性</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>界面UI及默认预置数据检查</td>
+                        <td><span class="method-badge equivalence">等价类</span></td>
+                    </tr>
+                    <tr>
+                        <td>编码唯一性校验</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>编码字段唯一性校验、编码自动生成校验</td>
+                        <td><span class="tag redundant">存在冗余</span></td>
+                    </tr>
+                    <tr>
+                        <td>名称非空/唯一性校验</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>名称字段非空校验、名称字段唯一性校验</td>
+                        <td><span class="method-badge equivalence">等价类</span></td>
+                    </tr>
+                    <tr>
+                        <td>区间重叠校验</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>批次合格率-区间重叠校验(反向)</td>
+                        <td><span class="method-badge decision">判定表</span></td>
+                    </tr>
+                    <tr style="background: rgba(255, 193, 7, 0.1);">
+                        <td>区间边界重叠</td>
+                        <td>业务级</td>
+                        <td><span class="tag missing">缺失</span></td>
+                        <td>-</td>
+                        <td><span class="method-badge boundary">边界值</span></td>
+                    </tr>
+                    <tr>
+                        <td>区间联动逻辑</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>批次合格率-区间联动逻辑校验</td>
+                        <td><span class="method-badge state">状态迁移</span></td>
+                    </tr>
+                    <tr>
+                        <td>精度控制</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>批次合格率-精度控制校验</td>
+                        <td><span class="method-badge boundary">边界值</span></td>
+                    </tr>
+                    <tr>
+                        <td>边界值测试</td>
+                        <td>业务级</td>
+                        <td><span class="tag partial">部分覆盖</span></td>
+                        <td>批次合格率-边界值测试</td>
+                        <td><span class="tag redundant">可合并</span></td>
+                    </tr>
+                    <tr style="background: rgba(255, 193, 7, 0.1);">
+                        <td>非法输入测试</td>
+                        <td>业务级</td>
+                        <td><span class="tag missing">缺失</span></td>
+                        <td>-</td>
+                        <td><span class="method-badge error">错误推测</span></td>
+                    </tr>
+                    <tr>
+                        <td>颜色标识枚举</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>颜色标识枚举检查</td>
+                        <td><span class="method-badge equivalence">等价类</span></td>
+                    </tr>
+                    <tr>
+                        <td>采购建议可空性</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>采购建议字段录入或置空</td>
+                        <td><span class="method-badge equivalence">等价类</span></td>
+                    </tr>
+                    <tr>
+                        <td>预置数据修改/删除</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>预置数据修改场景、预置数据删除场景</td>
+                        <td><span class="method-badge state">状态迁移</span></td>
+                    </tr>
+                    <tr style="background: rgba(255, 193, 7, 0.1);">
+                        <td>删除被引用等级</td>
+                        <td>业务级</td>
+                        <td><span class="tag missing">缺失</span></td>
+                        <td>-</td>
+                        <td><span class="method-badge state">状态迁移</span></td>
+                    </tr>
+                    <tr>
+                        <td>导出功能</td>
+                        <td>业务级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>导出功能测试</td>
+                        <td>-</td>
+                    </tr>
+                    <tr>
+                        <td>权限控制</td>
+                        <td>安全级</td>
+                        <td><span class="tag covered">已覆盖</span></td>
+                        <td>权限控制-质量主管、权限控制-普通采购员</td>
+                        <td><span class="method-badge equivalence">等价类</span></td>
+                    </tr>
+                    <tr style="background: rgba(255, 71, 87, 0.1);">
+                        <td>统计表集成</td>
+                        <td>架构级</td>
+                        <td><span class="tag uncovered">未覆盖</span></td>
+                        <td>-</td>
+                        <td>-</td>
+                    </tr>
+                    <tr style="background: rgba(255, 71, 87, 0.1);">
+                        <td>区间连续性验证</td>
+                        <td>架构级</td>
+                        <td><span class="tag uncovered">未覆盖</span></td>
+                        <td>-</td>
+                        <td><span class="method-badge error">错误推测</span></td>
+                    </tr>
+                    <tr style="background: rgba(255, 71, 87, 0.1);">
+                        <td>性能测试</td>
+                        <td>性能级</td>
+                        <td><span class="tag uncovered">未覆盖</span></td>
+                        <td>-</td>
+                        <td>-</td>
+                    </tr>
+                    <tr style="background: rgba(255, 71, 87, 0.1);">
+                        <td>操作日志</td>
+                        <td>安全级</td>
+                        <td><span class="tag uncovered">未覆盖</span></td>
+                        <td>-</td>
+                        <td>-</td>
+                    </tr>
+                    <tr style="background: rgba(255, 71, 87, 0.1);">
+                        <td>ERP集成测试</td>
+                        <td>ERP/MRP级</td>
+                        <td><span class="tag uncovered">未覆盖</span></td>
+                        <td>-</td>
+                        <td>-</td>
+                    </tr>
+                    <tr style="background: rgba(138, 43, 226, 0.1);">
+                        <td>导入功能</td>
+                        <td>-</td>
+                        <td><span class="tag extra">额外</span></td>
+                        <td>导入功能-正向、导入功能-反向</td>
+                        <td>-</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <div class="section-title">💡 综合改进建议</div>
+            <div class="summary-content">
+                <h4 style="color: #ff6b9d; margin-bottom: 10px;">📌 用例优化建议（冗余处理）</h4>
+                <ol style="margin-left: 20px;">
+                    <li><strong>合并编码相关用例</strong> - 将"编码自动生成校验"和"编码字段唯一性校验"合并为"编码字段完整校验"</li>
+                    <li><strong>合并边界值用例</strong> - 将两条边界值测试用例合并为一条完整的边界值测试用例</li>
+                </ol>
+                
+                <h4 style="color: #ff4757; margin: 15px 0 10px;">🔴 高优先级 - 建议补充</h4>
+                <ol style="margin-left: 20px;">
+                    <li><strong>区间边界重叠场景</strong> - 验证边界值同时属于两个区间的处理</li>
+                    <li><strong>区间空隙场景</strong> - 验证批次合格率在空隙区间时的评级结果</li>
+                    <li><strong>非法输入测试</strong> - 验证非数值输入的系统处理</li>
+                    <li><strong>ERP集成测试场景</strong> - 补充供应商来料质量统计表中质量等级匹配的测试</li>
+                    <li><strong>删除被引用等级</strong> - 测试删除被引用的质量等级时的系统行为</li>
+                </ol>
+                
+                <h4 style="color: #ffa502; margin: 15px 0 10px;">🟡 中优先级 - 建议考虑</h4>
+                <ol style="margin-left: 20px;">
+                    <li><strong>修改操作联动影响</strong> - 验证修改区间后对其他行的联动影响</li>
+                    <li><strong>采购建议长度边界</strong> - 验证最大长度限制</li>
+                    <li><strong>操作日志记录</strong> - 验证新增、修改、删除操作的日志记录</li>
+                    <li><strong>边界值与异常组合</strong> - 区间重叠与边界值的组合场景测试</li>
+                </ol>
+                
+                <h4 style="color: #00d4ff; margin: 15px 0 10px;">🔵 低优先级 - 可延后</h4>
+                <ol style="margin-left: 20px;">
+                    <li><strong>性能测试</strong> - 大数据量下的查询、保存性能</li>
+                    <li><strong>数据备份恢复</strong> - 配置数据的备份与恢复测试</li>
+                    <li><strong>供应商绩效历史追踪</strong> - 质量等级变更后的历史记录追踪</li>
+                </ol>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-box">
+                <div class="chart-title">各层级覆盖率分布</div>
+                <canvas id="levelChart"></canvas>
+            </div>
+            <div class="chart-box">
+                <div class="chart-title">黑盒测试方法应用分布</div>
+                <canvas id="methodChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const levelCtx = document.getElementById('levelChart').getContext('2d');
+        new Chart(levelCtx, {
+            type: 'bar',
+            data: {
+                labels: ['架构级', '业务级', '性能/安全级', 'ERP/MRP级'],
+                datasets: [{
+                    label: '已覆盖',
+                    data: [0, 27, 2, 0],
+                    backgroundColor: 'rgba(0, 255, 136, 0.7)',
+                    borderColor: '#00ff88',
+                    borderWidth: 1
+                }, {
+                    label: '未覆盖',
+                    data: [5, 0, 5, 5],
+                    backgroundColor: 'rgba(255, 71, 87, 0.7)',
+                    borderColor: '#ff4757',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    x: {
+                        stacked: true,
+                        ticks: { color: '#aaa' },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    },
+                    y: {
+                        stacked: true,
+                        ticks: { color: '#aaa' },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        labels: { color: '#aaa' }
+                    }
+                }
+            }
+        });
+
+        const methodCtx = document.getElementById('methodChart').getContext('2d');
+        new Chart(methodCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['等价类划分', '边界值分析', '判定表', '状态迁移', '错误推测'],
+                datasets: [{
+                    data: [8, 4, 2, 3, 2],
+                    backgroundColor: [
+                        'rgba(0, 212, 255, 0.8)',
+                        'rgba(0, 255, 136, 0.8)',
+                        'rgba(255, 165, 2, 0.8)',
+                        'rgba(138, 43, 226, 0.8)',
+                        'rgba(255, 71, 87, 0.8)'
+                    ],
+                    borderColor: [
+                        '#00d4ff',
+                        '#00ff88',
+                        '#ffa502',
+                        '#b56cff',
+                        '#ff4757'
+                    ],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: '#aaa' }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
